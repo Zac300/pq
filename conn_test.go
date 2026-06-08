@@ -29,7 +29,8 @@ import (
 )
 
 func TestReconnect(t *testing.T) {
-	pqtest.SkipCockroach(t) // Doesn't implement pg_terminate_backend()
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
+	pqtest.SkipCockroach(t)            // Doesn't implement pg_terminate_backend()
 	t.Parallel()
 	db := pqtest.MustDB(t)
 	tx := pqtest.Begin(t, db)
@@ -140,6 +141,7 @@ func TestPgpass(t *testing.T) {
 }
 
 func TestExecNilSlice(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	db := pqtest.MustDB(t)
 
 	pqtest.Exec(t, db, `create temp table x (b1 text, b2 text, b3 text)`)
@@ -160,6 +162,7 @@ func TestExecNilSlice(t *testing.T) {
 }
 
 func TestExec(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	tests := []struct {
 		query string
 		args  []any
@@ -654,7 +657,8 @@ func TestErrorOnQueryRowSimpleQuery(t *testing.T) {
 
 // Test the QueryRow bug workarounds in stmt.exec() and simpleQuery()
 func TestQueryRowBugWorkaround(t *testing.T) {
-	pqtest.SkipCockroach(t) // check_function_bodies=false doesn't really work
+	pqtest.SkipPgbouncerTransaction(t) // uses a session-local temporary table
+	pqtest.SkipCockroach(t)            // check_function_bodies=false doesn't really work
 	db := pqtest.MustDB(t)
 
 	pqtest.Exec(t, db, "create temp table notnulltemp (a varchar(10) not null)")
@@ -754,6 +758,7 @@ func TestSimpleQueryWithoutResponse(t *testing.T) {
 }
 
 func TestBindError(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 	db := pqtest.MustDB(t)
 
@@ -787,6 +792,7 @@ func TestParseErrorInExtendedQuery(t *testing.T) {
 
 // TestReturning tests that an INSERT query using the RETURNING clause returns a row.
 func TestReturning(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 	db := pqtest.MustDB(t)
 
@@ -942,6 +948,7 @@ func Test64BitErrorChecking(t *testing.T) {
 }
 
 func TestCommit(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	db := pqtest.MustDB(t)
 
 	pqtest.Exec(t, db, "create temp table tbl (a int)")
@@ -964,6 +971,7 @@ func TestCommit(t *testing.T) {
 }
 
 func TestRowsResultTag(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // uses a session-local temporary table
 	tests := []struct {
 		query string
 		tag   string
@@ -1069,6 +1077,7 @@ func TestMultipleResultError(t *testing.T) {
 }
 
 func TestMultipleResultEmpty(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 
 	db := pqtest.MustDB(t)
@@ -1277,6 +1286,7 @@ func TestStmtExecContext(t *testing.T) {
 }
 
 func TestContextCancelExec(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 	pqtest.SkipPgpool(t) // TODO: flaky in CI
 	db := pqtest.MustDB(t)
@@ -1521,6 +1531,7 @@ func TestTxOptions(t *testing.T) {
 }
 
 func TestPing(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 	pqtest.SkipPgpool(t)    // TODO: hangs forever?
 	pqtest.SkipCockroach(t) // Doesn't implement pg_terminate_backend()
@@ -1584,6 +1595,7 @@ func TestPing(t *testing.T) {
 }
 
 func TestCommitInFailedTransactionWithCancelContext(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	t.Parallel()
 	db := pqtest.MustDB(t)
 
@@ -1684,6 +1696,7 @@ func TestAuth(t *testing.T) {
 }
 
 func TestUint64(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	db := pqtest.MustDB(t)
 
 	pqtest.Exec(t, db, `create temp table tbl (n numeric)`)
@@ -1697,6 +1710,7 @@ func TestUint64(t *testing.T) {
 }
 
 func TestBytea(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	tests := []struct {
 		in   any
 		want string
@@ -1725,6 +1739,7 @@ func TestBytea(t *testing.T) {
 }
 
 func TestJSONRawMessage(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on session state (temp/session tables, reconnect, multi-result) that does not survive transaction pooling
 	if pqtest.ForceBinaryParameters() {
 		// "expected JSONB version 1 (08P01)" – looks like it always expects jsonb (instead of json)?
 		pqtest.SkipCockroach(t) // TODO: can probably fix

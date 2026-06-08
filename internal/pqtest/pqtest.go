@@ -13,13 +13,39 @@ import (
 	"github.com/lib/pq/internal/pqutil"
 )
 
-func Pgbouncer() bool { return os.Getenv("PGPORT") == "6432" }
+// Pgbouncer reports whether the tests are running against PgBouncer in either
+// session mode (PGPORT=6432) or transaction mode (PGPORT=6433).
+func Pgbouncer() bool {
+	p := os.Getenv("PGPORT")
+	return p == "6432" || p == "6433"
+}
+
+// PgbouncerTransaction reports whether the tests are running against PgBouncer
+// in transaction pooling mode (PGPORT=6433), where a server connection is only
+// held for the duration of a transaction and session state does not persist
+// across transactions.
+func PgbouncerTransaction() bool { return os.Getenv("PGPORT") == "6433" }
+
 func Pgpool() bool    { return os.Getenv("PGPORT") == "7432" }
 func Cockroach() bool { return os.Getenv("PGPORT") == "26257" }
 func SkipPgbouncer(t testing.TB) {
 	t.Helper()
 	if Pgbouncer() {
-		t.Skip("skipped for pgbouncer (PGPORT=6432)")
+		t.Skip("skipped for pgbouncer (PGPORT=6432/6433)")
+	}
+}
+
+// SkipPgbouncerTransaction skips a test that relies on session state surviving
+// across transactions (e.g. LISTEN/NOTIFY, SET, temporary tables, session-level
+// advisory locks, server-side cursors WITH HOLD, named prepared statements).
+// Such tests are incompatible with transaction pooling by design — not a driver
+// bug — so they run under session-mode PgBouncer but skip under transaction
+// mode. Tests that pass under session pooling but not transaction pooling
+// should use this instead of SkipPgbouncer.
+func SkipPgbouncerTransaction(t testing.TB) {
+	t.Helper()
+	if PgbouncerTransaction() {
+		t.Skip("skipped for pgbouncer in transaction pooling mode (PGPORT=6433)")
 	}
 }
 func SkipPgpool(t testing.TB) {

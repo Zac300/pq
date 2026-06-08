@@ -102,6 +102,24 @@ func (st *stmt) exec(v []driver.NamedValue) error {
 		fmt.Fprintf(os.Stderr, "         START stmt.exec\n")
 		defer fmt.Fprintf(os.Stderr, "         END stmt.exec\n")
 	}
+	cn := st.cn
+
+	// On the unnamed-statement path, prepareTo terminated Parse/Describe with a
+	// Flush and left the connection mid extended-query; the Sync that drains it
+	// is the one sent at the end of this function. If we return before that Sync
+	// (the parameter checks below or an encode error), the connection is left
+	// desynced, so mark it bad to ensure database/sql discards it rather than
+	// returning a poisoned connection to the pool. Named statements were already
+	// Sync'd in prepareTo, so their connection is idle and needs no guard.
+	sent := false
+	if st.name == "" {
+		defer func() {
+			if !sent {
+				cn.err.set(driver.ErrBadConn)
+			}
+		}()
+	}
+
 	if len(v) >= 65536 {
 		return fmt.Errorf("pq: got %d parameters but PostgreSQL only supports 65535 parameters", len(v))
 	}
@@ -109,7 +127,6 @@ func (st *stmt) exec(v []driver.NamedValue) error {
 		return fmt.Errorf("pq: got %d parameters but the statement requires %d", len(v), len(st.paramTyps))
 	}
 
-	cn := st.cn
 	w := cn.writeBuf(proto.Bind)
 	w.byte(0) // unnamed portal
 	w.string(st.name)
@@ -150,6 +167,7 @@ func (st *stmt) exec(v []driver.NamedValue) error {
 	if err != nil {
 		return err
 	}
+	sent = true
 	err = cn.readBindResponse()
 	if err != nil {
 		return err

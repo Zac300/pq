@@ -10,6 +10,15 @@ services:
     environment:
       'PGBOUNCER_DATABASE': 'pqgo'
 
+  pgbouncer-transaction:
+    profiles: ['pgbouncer-transaction']
+    image:    'cleanstart/pgbouncer:latest'
+    ports:    ['127.0.0.1:6433:6433']
+    command:  ['/init/pgbouncer-transaction.ini']
+    volumes:  ['./testdata/pgbouncer:/init', './testdata/ssl:/ssl']
+    environment:
+      'PGBOUNCER_DATABASE': 'pqgo'
+
   pgpool:
     profiles:   ['pgpool']
     image:      'pgpool/pgpool:4.4.3'

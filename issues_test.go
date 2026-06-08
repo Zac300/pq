@@ -12,6 +12,7 @@ import (
 
 // #1046: stmt.QueryRowContext doesn't respect canceled context
 func TestQueryRowContext(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on a pinned session connection
 	t.Parallel()
 	db := pqtest.MustDB(t)
 
@@ -102,6 +103,7 @@ func TestQueryCancelRace(t *testing.T) {
 
 // Test cancelling a scan after it is started. This broke with 1.10.4.
 func TestQueryCancelledReused(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // relies on a pinned session connection
 	t.Parallel()
 	db := pqtest.MustDB(t)
 

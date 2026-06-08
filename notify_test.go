@@ -81,6 +81,7 @@ func channelName() string {
 }
 
 func TestListenerConnListen(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListenerConn(t)
 	defer l.Close()
@@ -96,6 +97,7 @@ func TestListenerConnListen(t *testing.T) {
 }
 
 func TestListenerConnUnlisten(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListenerConn(t)
 	defer l.Close()
@@ -120,6 +122,7 @@ func TestListenerConnUnlisten(t *testing.T) {
 }
 
 func TestListenerConnUnlistenAll(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListenerConn(t)
 	defer l.Close()
@@ -230,6 +233,7 @@ func TestListenerConnCloseWhileQueryIsExecuting(t *testing.T) {
 }
 
 func TestListenerNotifyExtra(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListenerConn(t)
 	defer l.Close()
@@ -245,6 +249,7 @@ func TestListenerNotifyExtra(t *testing.T) {
 }
 
 func TestListenerListen(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, _ := newTestListener(t)
 	defer l.Close()
@@ -261,6 +266,7 @@ func TestListenerListen(t *testing.T) {
 }
 
 func TestListenerUnlisten(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, _ := newTestListener(t)
 	defer l.Close()
@@ -286,6 +292,7 @@ func TestListenerUnlisten(t *testing.T) {
 }
 
 func TestListenerUnlistenAll(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, _ := newTestListener(t)
 	defer l.Close()
@@ -310,6 +317,7 @@ func TestListenerUnlistenAll(t *testing.T) {
 }
 
 func TestListenerFailedQuery(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListener(t)
 	defer l.Close()
@@ -346,6 +354,7 @@ func TestListenerFailedQuery(t *testing.T) {
 }
 
 func TestListenerReconnect(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // LISTEN/NOTIFY is session-scoped
 	t.Parallel()
 	l, ch := newTestListenerTimeout(t, 20*time.Millisecond, time.Hour)
 	defer l.Close()

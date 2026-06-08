@@ -15,6 +15,7 @@ import (
 )
 
 func TestCopyInError(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
 	tests := []struct {
 		query   string
 		wantErr string
@@ -43,6 +44,7 @@ func TestCopyInError(t *testing.T) {
 }
 
 func TestCopyInErrorWrongType(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
 	t.Parallel()
 	db := pqtest.MustDB(t)
 	tx := pqtest.Begin(t, db)
@@ -65,6 +67,7 @@ func TestCopyInErrorOutsideTransaction(t *testing.T) {
 }
 
 func TestCopyInQueryWhileCopy(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
 	t.Parallel()
 	db := pqtest.MustDB(t)
 	tx := pqtest.Begin(t, db)
@@ -78,6 +81,7 @@ func TestCopyInQueryWhileCopy(t *testing.T) {
 }
 
 func TestCopyInNull(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
 	tests := []struct {
 		null any
 		copy string
@@ -120,6 +124,7 @@ func TestCopyInNull(t *testing.T) {
 }
 
 func TestCopyInMultipleValues(t *testing.T) {
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
 	tests := []struct {
 		query string
 	}{
@@ -161,7 +166,8 @@ func TestCopyInMultipleValues(t *testing.T) {
 }
 
 func TestCopyInRaiseStmtTrigger(t *testing.T) {
-	pqtest.SkipCockroach(t) // "unimplemented: cannot create user-defined functions under a temporary schema"
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
+	pqtest.SkipCockroach(t)            // "unimplemented: cannot create user-defined functions under a temporary schema"
 	t.Parallel()
 	db := pqtest.MustDB(t)
 	tx := pqtest.Begin(t, db)
@@ -197,7 +203,8 @@ func TestCopyInRaiseStmtTrigger(t *testing.T) {
 }
 
 func TestCopyInTypes(t *testing.T) {
-	pqtest.SkipCockroach(t) // https://github.com/cockroachdb/cockroach/issues/167309
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
+	pqtest.SkipCockroach(t)            // https://github.com/cockroachdb/cockroach/issues/167309
 	t.Parallel()
 	db := pqtest.MustDB(t)
 	tx := pqtest.Begin(t, db)
@@ -222,7 +229,8 @@ func TestCopyInTypes(t *testing.T) {
 
 // Tests for connection errors in copyin.resploop()
 func TestCopyInRespLoopConnectionError(t *testing.T) {
-	pqtest.SkipCockroach(t) // Doesn't implement pg_terminate_backend()
+	pqtest.SkipPgbouncerTransaction(t) // COPY uses a session-bound copy state
+	pqtest.SkipCockroach(t)            // Doesn't implement pg_terminate_backend()
 
 	// Executes f in a backoff loop until it doesn't return an error. If this
 	// doesn't happen within duration, t.Fatal is called with the latest error.

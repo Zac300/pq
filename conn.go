@@ -801,30 +801,63 @@ func (cn *conn) prepareTo(q, stmtName string) (*stmt, error) {
 	b.byte(proto.Sync)
 	b.string(st.name)
 
-	b.next(proto.Sync)
+	// Terminate the Parse/Describe of the *unnamed* prepared statement with a
+	// Flush instead of a Sync. A Sync ends the implicit transaction, so a
+	// transaction-mode connection pooler (e.g. PgBouncer) is free to hand the
+	// following Bind/Execute to a different backend that never saw the Parse,
+	// producing `prepared statement "" does not exist`. A Flush makes the server
+	// emit the Parse/Describe responses without ending the transaction, so the
+	// trailing Sync sent by (*stmt).exec keeps the whole Parse/Bind/Execute
+	// sequence on a single backend connection. Named (cached) statements are
+	// prepared and executed in separate round-trips, so they keep Sync'ing.
+	named := st.name != ""
+	if named {
+		b.next(proto.Sync)
+	} else {
+		b.next(proto.Flush)
+	}
 	err := cn.send(b)
 	if err != nil {
 		return nil, err
 	}
 
-	err = cn.readParseResponse()
-	if err != nil {
-		return nil, err
+	if err = cn.readParseResponse(named); err != nil {
+		return nil, cn.recoverUnnamedPrepare(named, err)
 	}
-	st.paramTyps, st.colNames, st.colTyps, err = cn.readStatementDescribeResponse()
+	st.paramTyps, st.colNames, st.colTyps, err = cn.readStatementDescribeResponse(named)
 	if err != nil {
-		return nil, err
+		return nil, cn.recoverUnnamedPrepare(named, err)
 	}
 	st.colFmts, st.colFmtData, err = decideColumnFormats(st.colTyps, cn.cfg.DisablePreparedBinaryResult)
 	if err != nil {
 		return nil, err
 	}
 
-	err = cn.readReadyForQuery()
-	if err != nil {
-		return nil, err
+	// The unnamed statement was terminated with a Flush, not a Sync, so there is
+	// no ReadyForQuery to read here — the Sync (and its ReadyForQuery) are sent
+	// by (*stmt).exec. Named statements Sync'd above, so drain it now.
+	if named {
+		if err = cn.readReadyForQuery(); err != nil {
+			return nil, err
+		}
 	}
 	return st, nil
+}
+
+// recoverUnnamedPrepare returns the connection to a usable state after a
+// Parse/Describe error during prepareTo. A named statement was terminated with
+// a Sync, so readParseResponse/readStatementDescribeResponse already drained its
+// ReadyForQuery. An unnamed statement was terminated with a Flush, so the server
+// is waiting for a Sync before it will emit a ReadyForQuery; send one and drain
+// it so the connection can be reused. The original error is returned unchanged.
+func (cn *conn) recoverUnnamedPrepare(named bool, err error) error {
+	if !named {
+		if sendErr := cn.send(cn.writeBuf(proto.Sync)); sendErr != nil {
+			return sendErr
+		}
+		_ = cn.readReadyForQuery()
+	}
+	return err
 }
 
 // Implement [driver.ConnPrepareContext].
@@ -943,7 +976,7 @@ func (cn *conn) query(query string, args []driver.NamedValue) (*rows, error) {
 		if err != nil {
 			return nil, cn.handleError(err, query)
 		}
-		err = cn.readParseResponse()
+		err = cn.readParseResponse(true)
 		if err != nil {
 			return nil, cn.handleError(err, query)
 		}
@@ -999,7 +1032,7 @@ func (cn *conn) ExecContext(ctx context.Context, query string, args []driver.Nam
 		if err != nil {
 			return nil, cn.handleError(err, query)
 		}
-		err = cn.readParseResponse()
+		err = cn.readParseResponse(true)
 		if err != nil {
 			return nil, cn.handleError(err, query)
 		}
@@ -1750,7 +1783,13 @@ func (cn *conn) readReadyForQuery() error {
 	}
 }
 
-func (cn *conn) readParseResponse() error {
+// readParseResponse reads the response to a Parse message. synced reports
+// whether the caller terminated the request batch with a Sync; if so, an
+// ErrorResponse is followed by a ReadyForQuery that is drained here so the
+// connection stays usable. When the batch was terminated with a Flush instead
+// (the unnamed-statement path in prepareTo), no ReadyForQuery is pending and the
+// caller is responsible for recovery — see recoverUnnamedPrepare.
+func (cn *conn) readParseResponse(synced bool) error {
 	t, r, err := cn.recv1()
 	if err != nil {
 		return err
@@ -1760,7 +1799,9 @@ func (cn *conn) readParseResponse() error {
 		return nil
 	case proto.ErrorResponse:
 		err := parseError(r, "")
-		_ = cn.readReadyForQuery()
+		if synced {
+			_ = cn.readReadyForQuery()
+		}
 		return err
 	default:
 		cn.err.set(driver.ErrBadConn)
@@ -1768,7 +1809,9 @@ func (cn *conn) readParseResponse() error {
 	}
 }
 
-func (cn *conn) readStatementDescribeResponse() (paramTyps []oid.Oid, colNames []string, colTyps []fieldDesc, _ error) {
+// readStatementDescribeResponse reads the response to a Describe (statement)
+// message. See readParseResponse for the meaning of synced.
+func (cn *conn) readStatementDescribeResponse(synced bool) (paramTyps []oid.Oid, colNames []string, colTyps []fieldDesc, _ error) {
 	for {
 		t, r, err := cn.recv1()
 		if err != nil {
@@ -1788,7 +1831,9 @@ func (cn *conn) readStatementDescribeResponse() (paramTyps []oid.Oid, colNames [
 			return paramTyps, colNames, colTyps, nil
 		case proto.ErrorResponse:
 			err := parseError(r, "")
-			_ = cn.readReadyForQuery()
+			if synced {
+				_ = cn.readReadyForQuery()
+			}
 			return nil, nil, nil, err
 		default:
 			cn.err.set(driver.ErrBadConn)

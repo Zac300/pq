@@ -39,7 +39,16 @@ func TestMain(m *testing.M) {
 	}
 	defer db.Close()
 
-	rows, err := db.Query(`select pid, query from pg_stat_activity where application_name='pqgo' and pid != pg_backend_pid()`)
+	// Detect connections leaked by tests (still executing a query or holding a
+	// transaction open after the suite finished).
+	leakQuery := `select pid, query from pg_stat_activity where application_name='pqgo' and pid != pg_backend_pid()`
+	if pqtest.Pgbouncer() {
+		// PgBouncer keeps backend connections open in its pool between
+		// transactions; idle pooled connections are expected, not leaks. Only
+		// flag connections that are still active or stuck in a transaction.
+		leakQuery += ` and state != 'idle'`
+	}
+	rows, err := db.Query(leakQuery)
 	if err != nil {
 		fatal(err)
 	}
